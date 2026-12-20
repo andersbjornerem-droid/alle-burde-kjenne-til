@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="nn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#1f2a44">
+<title>Alle burde kjenne til – skannar</title>
+<style>
+:root{--bg:#1f2a44;--card:#28365a;--gold:#d4a72c;--ink:#f6efe0;--mute:#b9bfd0;--red:#b4232c}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;min-height:100vh}
+main{max-width:520px;margin:0 auto;padding:20px 16px 40px}
+h1{font:700 30px/1.1 Georgia,serif;color:var(--gold);margin:6px 0 18px;text-align:center}
+button,select,input{font:inherit;border-radius:12px;border:0}
+button{min-height:48px;padding:10px 18px;cursor:pointer;background:var(--card);color:var(--ink);border:1px solid #3d4c75}
+button.big{display:block;width:100%;min-height:72px;font-size:22px;font-weight:700;background:var(--gold);color:#1f2a44;border:0}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}.row>*{flex:1 1 140px}
+.panel{background:var(--card);border-radius:16px;padding:16px;margin-top:16px}
+.panel h2{margin:0 0 8px;font-size:17px;color:var(--gold)}
+select,input{width:100%;min-height:48px;padding:10px 12px;background:#15203a;color:var(--ink);border:1px solid #3d4c75}
+small,.mute{color:var(--mute);font-size:14px}
+code{background:#15203a;padding:2px 6px;border-radius:6px;overflow-wrap:anywhere;font-size:14px}
+#msg{min-height:24px;margin:12px 0 0;text-align:center;color:var(--mute)}
+#msg.err{color:#ff9a9a}
+#cam{position:fixed;inset:0;background:#000;display:none;z-index:9;flex-direction:column}
+#cam.on{display:flex}
+#cam video{flex:1;width:100%;object-fit:cover;min-height:0}
+#cam .frame{position:absolute;left:50%;top:45%;width:64vmin;height:64vmin;transform:translate(-50%,-50%);border:4px solid var(--gold);border-radius:20px;box-shadow:0 0 0 100vmax rgba(0,0,0,.35)}
+#cam .bar{padding:16px;display:flex;gap:10px;background:#000}
+#cam .bar button{flex:1}
+#play{display:none;text-align:center}
+.eq{display:flex;gap:6px;justify-content:center;align-items:flex-end;height:70px;margin:8px 0 4px}
+.eq i{width:12px;height:14px;background:var(--gold);border-radius:4px;animation:eq 1s ease-in-out infinite}
+.eq i:nth-child(2){animation-delay:.2s}.eq i:nth-child(3){animation-delay:.4s}.eq i:nth-child(4){animation-delay:.1s}.eq i:nth-child(5){animation-delay:.3s}
+.paused .eq i{animation-play-state:paused}
+@keyframes eq{0%,100%{height:14px}50%{height:66px}}
+#ans{display:none;background:#faf5ea;color:#1f2a44;border-radius:16px;overflow:hidden;margin-top:16px}
+#ans .reg{color:#fff;font-size:13px;font-weight:700;padding:6px}
+#ans .art{font-weight:700;margin-top:14px}
+#ans .yr{font:700 64px/1 Georgia,serif;margin:8px 0}
+#ans .tit{font-style:italic;padding:0 12px 18px}
+details{margin-top:16px}summary{cursor:pointer;color:var(--gold);min-height:44px;display:flex;align-items:center}
+ol{padding-left:20px}li{margin:6px 0}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<h1>Alle burde kjenne til</h1>
+
+<section id="setup" class="panel">
+  <h2>Kople til Spotify</h2>
+  <p class="mute" style="margin-top:0">Treng Spotify Premium. Låten spelar i Spotify-appen eller på høgtalaren din, medan denne sida berre viser «spelar …». Sjå oppsett nedst.</p>
+  <label for="cid"><small>Client ID frå Spotify Developer</small></label>
+  <input id="cid" autocomplete="off" spellcheck="false" placeholder="32 teikn">
+  <div class="row"><button id="connect">Kople til</button></div>
+</section>
+
+<p id="msg"></p>
+
+<section id="game" style="display:none">
+  <button class="big" id="scan">Skann kort</button>
+
+  <div id="play" class="panel">
+    <div class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+    <div id="state">Spelar … gjett året!</div>
+    <div class="row">
+      <button id="toggle">Pause</button>
+      <button id="reveal">Vis svar</button>
+    </div>
+    <div id="ans">
+      <div class="reg" id="aReg"></div>
+      <div class="art" id="aArt"></div>
+      <div class="yr" id="aYr"></div>
+      <div class="tit" id="aTit"></div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h2>Spel på</h2>
+    <select id="dev"></select>
+    <div class="row">
+      <button id="refresh">Oppdater einingar</button>
+      <label class="mute" style="display:flex;align-items:center;gap:8px;flex:1 1 140px"><input type="checkbox" id="mid" style="width:22px;min-height:22px"> Start midt i låten</label>
+    </div>
+    <p class="mute" style="margin-bottom:0">Ser du ingen eining? Opne Spotify-appen (eller høgtalaren), spel noko i to sekund, og trykk «Oppdater».</p>
+  </div>
+
+  <div class="panel">
+    <h2>Kamera verkar ikkje?</h2>
+    <div class="row">
+      <label class="mute" for="photo" style="flex:1 1 100%">Ta bilete av QR-koden i staden:</label>
+      <input type="file" id="photo" accept="image/*" capture="environment">
+    </div>
+    <div class="row"><button id="logout">Kople frå Spotify</button></div>
+  </div>
+</section>
+
+<details>
+  <summary>Oppsett (éin gong, ca. 5 min)</summary>
+  <ol>
+    <li>Gå til <code>developer.spotify.com/dashboard</code>, logg inn med Spotify-kontoen din og trykk <b>Create app</b>.</li>
+    <li>Namn: «Alle burde kjenne til». Under <b>Redirect URI</b> limer du inn denne adressa nøyaktig:<br><code id="ruri"></code></li>
+    <li>Kryss av for <b>Web API</b> og lagre.</li>
+    <li>Kopier <b>Client ID</b> inn i feltet over og trykk «Kople til».</li>
+    <li>Skal andre enn deg kople til med eigen konto, legg e-posten deira inn under <b>User Management</b> i appen.</li>
+  </ol>
+  <p class="mute">Sida må liggje på ei https-adresse (t.d. GitHub Pages) for at kamera og innlogging skal verke.</p>
+</details>
+</main>
+
+<div id="cam" role="dialog" aria-label="Skann QR-kode">
+  <video id="vid" playsinline muted></video>
+  <div class="frame"></div>
+  <div class="bar"><button id="camClose">Avbryt</button></div>
+</div>
+<canvas id="cv" hidden></canvas>
+
+<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
+<script src="config.js"></script>
+<script>
+{
+const FASIT = {"0PIGLjA2QzRXYzLB1cTkgc":["1990","Cliff Richard","Saviour's Day","INT"],"538ygjuB1E8QvwdoCbOVGQ":["1974","2nd Chapter of Acts","Easter Song","INT"],"0EbDnFP2Lec7HxhQC6uBty":["1982","Marit og Irene","Den bortkomne sauen","NO"],"0o8MdQvCdK9iz0TC9KBvmC":["1976","Andraé Crouch","Soon and Very Soon","INT"],"1chLDzd13pK2rtGAhNBo7r":["1973","Pelle Karlsson","Han är min sång och min glädje","SE"],"0INrsW3dVLg8LpkQWLrxFx":["1967","Elvis Presley","How Great Thou Art","INT"],"0KZodeWxqxd88F9wY1cqgs":["1970","George Harrison","My Sweet Lord","INT"],"2md2i5QvelRFnafpnd6LOg":["2003","Switchfoot","Meant to Live","INT"],"5mSNrveaNNWJaObcj9goOi":["1983","Bjørn Eidsvåg","Eg ser","NO"],"4HuFIIanNw4eEDQmiLEXr5":["1937","Lapp-Lisa","Barnatro","SE"],"760420tYNmNjFgi8bWvbop":["1979","Bob Dylan","Gotta Serve Somebody","INT"],"7xdzkUeOnXNmWT2UiV7e9g":["1972","Aretha Franklin","Amazing Grace","INT"],"4jJs4MEn3nVCuE3xd70nsd":["1928","The Carter Family","Keep On the Sunny Side","INT"],"2ANRFrq2BjYJcZSnBMTXeM":["2006","Bjørn Eidsvåg","Floden","NO"],"6Sueudn0VQA4AXRsFKQbFl":["1970","Judy Collins","Amazing Grace","INT"],"6OOUQFiaTPuqg7c9d5dsFa":["1932","Einar Ekberg","Blott en dag","SE"],"0Bn1DSXfisvfKjGUwI6rzW":["2013","Hillsong UNITED","Oceans (Where Feet May Fail)","INT"],"2GOotvKZO6qccujGnjN21y":["1971","Andraé Crouch","Through It All","INT"],"1Vzr9AOdHw65UHoK1Vuxls":["1965","Elvis Presley","Crying in the Chapel","INT"],"0IV98sjYwGBF4Zy9tm91ae":["1959","Johnny Cash","It Was Jesus","INT"],"7ksDHG6WNtmANNWc2c8ojE":["1966","Jan Sparring","Lugna hamn","SE"],"24PjXIEDGJviTgZnuYyjba":["2005","Oslo Gospel Choir & Mia Gundersen","Himlen i min favn","NO"],"6FQ36fnytRtVALIpsBwXBv":["1962","Johnny Cash","Were You There (When They Crucified My Lord)","INT"],"5U9KTJa5USAsd6t8dlWg7l":["1978","Aage Samuelsen","Det er vekkelsesluft over landet","NO"],"5niLKxgCj4UriedJmPtJld":["1988","Rich Mullins","Awesome God","INT"],"12fkDIeMHNblcju4XRwJwB":["1972","Kris Kristofferson","Why Me","INT"],"3AgiRs3oxc2dFh0CPUHXJs":["1988","Cliff Richard","Mistletoe and Wine","INT"],"5VUQsLff8A3ruAyCdTxqzg":["2003","Casting Crowns","Who Am I","INT"],"07IuSThN6YHAAollCnu1Ln":["1935","The Carter Family","Can the Circle Be Unbroken","INT"],"463qchjU2mXZE3F8cYow46":["2005","Elias Akselsen","O, Jesus du som fyller alt i alle","NO"],"4Em6V7O4wOjsBJuMCLCb4l":["1960","Elvis Presley","Swing Down Sweet Chariot","INT"],"6Up545NUflOiXo8cEraH49":["2018","Lauren Daigle","You Say","INT"],"4FgwdqCbpfv2AX17vbF8KN":["1939","Sister Rosetta Tharpe","This Train","INT"],"2P9nh9pTK96dE0b6NBbTSs":["1928","Blind Willie Johnson","Dark Was the Night, Cold Was the Ground","INT"],"34yIb7hw5SuR80au1BHTtt":["1969","The Edwin Hawkins Singers","Oh Happy Day","INT"],"5KXmkI2iZ4tQCNPuyIlpoE":["1980","Edin-Ådahl","Men så står du där","SE"],"2e6sXL2bYv4bSz6VTdnfLs":["1983","Michael W. Smith","Friends","INT"],"2xrXUa8o1JJtz8nobY2UsY":["1996","Whitney Houston","I Love the Lord","INT"],"6rhmXrkkTpexWwp3skYJ0T":["1990","Sigvart Dagsland","Alt eg såg","NO"],"4gyuMeJmDNj5IUouLu01pm":["1979","Wenche Martinsen & Kjell Fjalsett","Jeg ønsker å se Jesus først av alt","NO"],"35aFhsfA20r2bCidxb1Ig9":["1990","Edin-Ådahl","Som en vind","SE"],"4wSqP7Vo7HcoakudSMzxAO":["1995","Jars of Clay","Flood","INT"],"5xh0IDHrfTD5Sbf4zJHy0Z":["1994","Hillsong Worship","Shout to the Lord","INT"],"15TITugVC8RrpLctHXOqT8":["1968","Johnny Cash","Daddy Sang Bass","INT"],"1D1PV0JIxcyxlGNFey8gGm":["1948","Mahalia Jackson","Move On Up a Little Higher","INT"],"5JggmPy0YhCLaA6Vt4cmMo":["1997","Kirk Franklin","Stomp","INT"],"31lyn9VGBAaqb3UC7DP50J":["2011","Marit og Irene","Ennå er det håp","NO"],"6Ph2yPokD4Zs6tROhYgcyo":["1985","Per-Erik Hallin","Morgonluft","SE"],"703UpX6aksr6tw3T5kd9He":["1972","Larry Norman","Why Should the Devil Have All the Good Music","INT"],"7meT2kymrRK8w2lcB894ek":["1957","Elvis Presley","(There'll Be) Peace in the Valley","INT"],"62hcKsnputpiw2T2ldBWLy":["1980","Kjell Fjalsett","Blott en dag","NO"],"50wVEX0SGB7EeJbZntQq9S":["1991","Roland Utbult","Till himlen når vår sång","SE"],"2DBLc7hrhLwJITEznmHI6p":["1998","Ingemar Olsson","Välsignelse","SE"],"3onnrLQ1Jrbv2uYHycpSry":["2013","Hillsong UNITED","Highlands (Song of Ascent)","INT"],"3SkMk6lMVkM5YAtDUNR2zD":["1973","Pelle Karlsson","Jag håller hans hand","SE"],"44wBdXe3WmKVgspoCgewgy":["1996","Knut Reiersrud & Iver Kleive","Himmelskip","NO"],"0riGx0wA6jMQsFmgdOUgcH":["2002","Randy Travis","Three Wooden Crosses","INT"],"3jWo2yhB8vq8c2OMgPg25D":["2017","Tauren Wells","Hills and Valleys","INT"],"7JYiI8BblZ1dObRUYIxoCF":["1993","Carola","Oh Happy Day","SE"],"1i5fWOWijnkoYeRDTusDb9":["2015","Pingst & Samuel Ljungblahd","Hosianna","SE"],"73xlG4su79IWuRCNmifGs3":["2008","Tehillah","Fred","NO"],"3Ry29gAMsYtWtxNxnsYaIA":["1996","Donnie McClurkin","Stand","INT"],"4OIhezo3yyCcIRdM3cV4Hu":["1991","Ole Paus","O, bli hos meg","NO"],"7wDEjqrU7pEXFfHHQfyWty":["1973","Pelle Karlsson","Vi ville vara redo","SE"],"4BkUsBo2nzHh2RR4m6EZxs":["1973","Pelle Karlsson","Det lilla ljus","SE"],"0LOXr9P6KjyLwU9oCq5HuQ":["1982","Aage Samuelsen","Halleluja, Jesus er min venn","NO"],"2Dwi6IyT3Hi84pqzn1w6su":["1972","Love Song","Welcome Back","INT"],"4z8sz6E4YyFuEkv5o7IJni":["2014","Pentatonix","Mary, Did You Know?","INT"],"7D8XMM33yj5Gpgkcf1nYPL":["1958","Johnny Mathis","O Holy Night","INT"],"4JI7dHtmGDb81rF63D8p10":["2013","Hillsong UNITED","Relentless","INT"],"0HgDYi8pYbkYYvatcNsrQZ":["2005","Third Day","Cry Out to Jesus","INT"],"0ouJjSRuXNRvDiAzTwm1i0":["1990","Sondre Bratland","Se, vi går opp til Jerusalem","NO"],"3lec3CzDPAxsZokPph5w87":["2005","Carrie Underwood","Jesus, Take the Wheel","INT"],"3QdBvvYJ9k1CES1e9aYvaA":["2007","Marvin Sapp","Never Would Have Made It","INT"],"08KcZvys6El4KGBHGuDN4c":["1991","Mari Boine","Mitt hjerte alltid vanker","NO"],"2lYcKK7BEWdEHdsL0bzIh4":["2011","Newsboys","God's Not Dead (Like a Lion)","INT"],"4EHWldZTas5KUyFtT0rQlY":["2013","Matt Maher","Lord, I Need You","INT"],"2Yfkjb3z3pN9DfS1yE0b3Y":["2019","Kirk Franklin","Love Theory","INT"],"2OSPKpDpO4OWehd20oFzp2":["2005","Hillsong UNITED","From the Inside Out","INT"],"4eZ03oQlzkTipq8uW1UUyR":["2001","The Blind Boys of Alabama","Amazing Grace","INT"],"6JY1Bv099vhkeAHuSjNlQJ":["2007","Josh Groban","O Holy Night","INT"],"0DOsCCqsltCgMo30gbZdaO":["2013","Hillsong Young & Free","Alive","INT"],"2VhPQLnIkQhxYLZiIkIarT":["2017","Roger Hemnes","Jeg har en venn","NO"],"1tXQ7Yomb8gcujl1KLPSEe":["1991","Roland Utbult","Till vår Gud","SE"],"2WNVs9jRk50Spk2niWuA7u":["2020","Roland Utbult","Barn av saligheten","SE"],"61QJT3tySS3ttwD2yySmKW":["2013","Christel Alsos","Nordnorsk julesalme","NO"],"5iLcslKagPwxnypFvGRgoY":["2021","Phil Wickham","House of the Lord","INT"],"125E585upQwh7hB0sRwfFy":["2021","CeCe Winans","Believe For It","INT"],"3AxsPm062SPWfbTGyOYWpk":["1976","Willie Nelson","Uncloudy Day","INT"],"7AgzNJL3LeLFFFprsAKrJ9":["1949","Lapp-Lisa","Mamma, är det långt till himlen","SE"],"7zuwaenG5AF0vG7o7kMduX":["2012","Big Daddy Weave","Redeemed","INT"],"340h3gioTsoNSIM7wPwOVn":["1969","Johnny Cash","(There'll Be) Peace in the Valley","INT"],"0PKTBeN87JYJ1mRzrq5Aog":["1990","Michael W. Smith","Place in This World","INT"],"2TYsO8lzXTN6JCMXwsW0Ix":["1995","Sigvart Dagsland","Bred dina vida vingar","NO"],"12h2nNCna1m2T2EZl5tIuk":["1981","Thorbjørn Baksvær","Lovsang i moll","NO"],"0iJZ5YApg7ZkBh0dkZrLxy":["2011","Marit og Irene","Gud har full kontroll","NO"],"1Gh1050p1ppmcDtiiKOAm8":["2004","Lisa Børud","Jesus passer på","NO"],"0q9s5AU1bVIW0E4BaGe3LP":["2010","Anders Skarpsno","Ingen er som Jesus","NO"],"1TDq1FTWPYtxVeptUBQGUQ":["2019","Bethel Music & Jonathan David Helser","Raise a Hallelujah","INT"],"7hqesNgWCx8NZTHl4MXkPF":["1972","Aretha Franklin","Mary, Don't You Weep","INT"],"1hDgFA6aEFjbSxab5krJOx":["2019","Bethel Music & Jenn Johnson","Goodness of God","INT"],"3prH5hGRE7inMZHrLOYDF0":["2020","Ole Børud","Julefred","NO"],"6QYz6UacqclzLtzi2QTtol":["2019","Leeland","Way Maker","INT"],"4I8LbCVYOc8gJbx8fBBRqo":["2012","Hillsong Worship","Cornerstone","INT"],"0UQDSP8cz6WmLJckO5jqUQ":["2011","Kirk Franklin","I Smile","INT"],"5z2edqfhsn3fcg96YN14dn":["2013","Hillsong Young & Free","Wake","INT"],"7r9kOxiNDnkAg5QKqtyjVk":["2018","Lauren Daigle","Rescue","INT"],"6wkhtHL7YIRudas9beHKv2":["2004","Lisa Børud","Tøff nok","NO"],"07ltCKv4gntXbeH8GNKmB3":["1982","Aage Samuelsen & Arve Sigvaldsen","Hvilken venn vi har i Jesus","NO"],"2ZohuMP9amLDPubKYsPXjA":["2017","Hillsong Worship","Seasons","INT"],"1N9SysNAP8j4wbAIHzlM9m":["1990","Michael W. Smith","Agnus Dei","INT"],"4z4gqDf9AWZ2shqZFnXZcm":["2006","Hillsong UNITED","The Stand","INT"],"12Vr8sKzjrbS4GfxEf00Gb":["1991","Edin-Ådahl","Reser till kärlek","SE"],"1kWUud3vY5ij5r62zxpTRy":["2014","MercyMe","Flawless","INT"],"6dT4GmpnuHa7BoqgOtym2e":["1991","Carola","Stilla natt","SE"],"6cw1OgKsuEWQbmQb5Z4a3T":["1957","Elvis Presley","Silent Night","INT"],"1Gigp7Ygn5dnMUENJ1GxRw":["1988","Roland Utbult","En dag av nåd","SE"],"33EVpTZhoyQw1mStrZTKfO":["1991","Carola","Jul, jul, strålande jul","SE"],"4wc8FpW9XCUaoxtii3CiCf":["2020","Elevation Worship & Brandon Lake","Graves Into Gardens","INT"],"09U8e6hRIneuizovCFzacQ":["2014","Rend Collective","My Lighthouse","INT"],"6BxW8Umq3QIbipmo2c7WYz":["2014","Hillsong Worship","This I Believe (The Creed)","INT"],"1Lbas4Khn6KpJJxfVXR2bL":["1972","Ingamay Hörnberg","Tänk att få vakna","SE"],"4wOKWC113fxvoFvlWoBu0T":["1997","Tore og koret & Hans-Inge Fagervik","Thomas' sang","NO"],"0KSpHNE0VOgOh9esiCb0ut":["2001","P.O.D.","Alive","INT"],"5HEDBmPWQjT7LPJfOhyHsc":["2013","Peter Hallström","Jag har hört om en stad","SE"],"59uuKDpLFhHtCWwMudospF":["2021","CeCe Winans","Goodness of God","INT"],"4sgqesYBgO8RPskutfRU9f":["1989","Dolly Parton","He's Alive","INT"],"0RW1xWSPxmbXf012RN3yWl":["2013","Phil Wickham","This Is Amazing Grace","INT"],"6ylhMPeBV9kF5dYvBAO2tQ":["2013","Hillsong Worship","Christ Is Enough","INT"],"2LJCaVHfHjLPr807TAU99p":["1988","Roland Utbult","Då ska glädjen bryta fram","SE"],"4sF9wfRSColR1hyf3X9soP":["2011","Marit og Irene","Du er et kongebarn","NO"],"7HAMOncV54OLHqXuKRBXIh":["2017","Hillsong UNITED","So Will I (100 Billion X)","INT"],"1lovNibE6WsrWvXYmVyeEA":["1969","Larry Norman","I Wish We'd All Been Ready","INT"],"25dNlsodhoYlkXD83eeNhs":["2006","Hillsong Worship","Mighty to Save","INT"],"3KMc0U9VvdfO7prTinQz3T":["2008","Oslo Gospel Choir","En stjerne skinner i natt","NO"],"2SvhnRCqjsRMU99Nl0if9H":["1980","Bob Dylan","Saved","INT"],"6L7TWfy2jqYdrpoatl2oFn":["1930","Blind Willie Johnson","John the Revelator","INT"],"7uuOcWfke3k2MtHUL2Neio":["1977","Pelle Karlsson","Jesus har makt","SE"],"2jOxBccXOMpHTEBKI5ciLJ":["1991","Ole Paus","Nærmere deg, min Gud","NO"],"6hECXTux8nBYPNDjQHD6jq":["2008","Hillsong Worship","Desert Song","INT"],"09nXBi19jRO59kMA36fJGE":["2007","Hillsong Worship","Hosanna","INT"],"3NBygJfkCX6zbEUljzh2gv":["1993","Kirk Franklin","Why We Sing","INT"],"1kZzMUmdkvIjjY4wFxhIZR":["2004","Israel & New Breed","Friend of God","INT"],"4PTXcnOqhcqQnFCHQJ6W74":["2005","Hillsong UNITED","Came to My Rescue","INT"],"7GI4rfvBq7dxCktVuMRnSH":["2010","Hillsong Worship","Forever Reign","INT"],"2B7JhoG9BRmBSm6Nlqy5SB":["1950","The Soul Stirrers","Jesus Gave Me Water","INT"],"0DWXEQvxbrDlJ1tt9Q1Zc9":["2017","Cory Asbury","Reckless Love","INT"],"4ElNxglBjcrASiGn58t9Jm":["2018","for KING & COUNTRY","God Only Knows","INT"],"0Sn8vim5lTr9xPeC1hqBrD":["1962","Mahalia Jackson","Silent Night, Holy Night","INT"],"4Zyf0pjpdBBIfp4oax9PG5":["2005","Casting Crowns","Praise You in This Storm","INT"],"5dTg6siS27l7o2ZYWdkFoq":["2011","Hillsong Worship","God Is Able","INT"],"4I5F86BgWXGOcp4ddEZ4S8":["1991","Rich Mullins","Step by Step","INT"],"4G29gmjS7Z2nEFeM7FA6wx":["2003","Casting Crowns","Voice of Truth","INT"],"1goiRWxiG3GTlODrdDZ7NR":["2021","Elevation Worship & Maverick City Music","Jireh","INT"],"0VqMBJyeeRA4I6mSPO5uqZ":["2014","Francesca Battistelli","Holy Spirit","INT"],"22KnonSwNL1akazhrQV1mp":["1997","Tore og koret & Roland Utbult","Put Your Hand in the Hand","NO"],"78His8pbKjbDQF7aX5asgv":["1978","Boney M.","Rivers of Babylon","INT"],"2d3SAsrYt6x0DNc3LQpPvR":["2007","Hillsong UNITED","Lead Me to the Cross","INT"],"2qqZ5fOGuNvYVzgPFDLQ4l":["1978","Boney M.","Mary's Boy Child / Oh My Lord","INT"],"35WtFQK3iG2WPjstuuKaVc":["2014","Hillsong Worship","Broken Vessels (Amazing Grace)","INT"],"50zRd3evNZL7qPa1q79aON":["2000","Oslo Gospel Choir & Tommy Körberg","Nu tändas tusen juleljus","NO"],"7JKEA8xYDoFp4q0QBW2PGg":["2000","Mary Mary","Shackles (Praise You)","INT"],"0bcPr0tlNqVnGlDOXP5ubN":["2005","Elias Akselsen","Alt er nytt","NO"],"3B7FO3kJ5kv3mX7yiaB7sT":["1994","Mariah Carey","O Holy Night","INT"],"6Ai7PiAjnb4eIiC05By0i4":["1957","Elvis Presley","O Little Town of Bethlehem","INT"],"4WBGWowkttFkVlxULnCWKP":["2016","Sinach","Way Maker","INT"],"5suRrn5N4HNeRXOpBTdmZt":["2020","Maverick City Music","Promises","INT"],"0sKAxwRubZuqKadRspVY96":["1996","Whitney Houston","Joy to the World","INT"],"3KW1odkJksEiWRdQlDD92n":["1977","Pelle Karlsson","När du går över floden","SE"],"3puQWzCE6V5KIlmOTAMLi8":["2000","Oslo Gospel Choir & Tommy Körberg","O helga natt","NO"],"17GmwQ9Q3MTAz05OokmNNB":["2016","Zach Williams","Chain Breaker","INT"],"4DszgquLLdDDRd5Qnk5bFQ":["2007","Kjell Fjalsett","Reis meg opp","NO"],"3iOpiHDobxZO7S4p9Y2Fgu":["2017","Elevation Worship","Do It Again","INT"],"4ORSz4Xm8A8qusrRbGQZZh":["2015","Hillsong UNITED","Even When It Hurts (Praise Song)","INT"],"4INb3Vb9VTtkXKUajh8g58":["1987","Sølvguttene","Deilig er jorden","NO"],"58triUtuAX5ZbfyOeogCJ6":["2015","Bethel Music & Jonathan David Helser","No Longer Slaves","INT"],"7dbCUbZ7TWRzBnPjHfMBLP":["1958","Einar Ekberg","Var jag går i skogar, berg och dalar","SE"],"0HY14cvyfq4Jvpdp8ed0wk":["1956","Tennessee Ernie Ford","The Old Rugged Cross","INT"],"3IgSDKkHpfLBEbBNoygoqb":["2014","Bethel Music & Amanda Cook","You Make Me Brave","INT"],"2pYazEOXRSlMfxZzrelFbu":["2020","Phil Wickham","Battle Belongs","INT"],"21C9n5l0Ek3r53Dj50JG1N":["2007","Jan Werner","O helga natt","NO"],"4ZFj7ZuTv6LNQTdbdlRyzI":["1963","Göran Stenlund","Vem är skaran som syns glimma","SE"],"7cGS4Mkyq2KYHVMkU0Hu0v":["2009","Oslo Gospel Choir","Credo","NO"],"27JODWXo4VNa6s7HqDL9yQ":["1990","Petra","Beyond Belief","INT"],"5XCtjnFMKtCT7ycDwV3Kdh":["2016","Hillsong Worship","What a Beautiful Name","INT"],"4cNbCWPJjLHP5ijow5LbVg":["1999","Yolanda Adams","Open My Heart","INT"],"7KkXz102SzAEheJrh5FIxJ":["1960","Elvis Presley","His Hand in Mine","INT"],"1QoQC9g6R0K1SrPQifxaWB":["2018","Hillsong Worship","Who You Say I Am","INT"],"7xKCmMhfkACwAvcOvSEutX":["1971","Andraé Crouch","My Tribute","INT"],"2UREu1Y8CO4jXkbvqAtP7g":["2009","Skillet","Monster","INT"],"50f6Sc85lbQgEaOfQm41Zr":["2015","Lauren Daigle","Trust in You","INT"],"6WRv0Mr5Y2K3qG5qraEPiA":["1972","Elvis Presley","He Touched Me","INT"],"2pWy6SHoxwdUuWZ5B0ICRV":["1982","Marit og Irene","Kinasang: Shen ai shr ren","NO"],"5547x0ZawobhfSeh2QKAca":["1998","Céline Dion","O Holy Night","INT"],"1lEk3U3MzbDeL5MNHkE9JU":["2016","Elevation Worship","O Come to the Altar","INT"],"2E0UcsO9AyskJ98kBxFuXD":["1999","Cliff Richard","The Millennium Prayer","INT"],"0nSrUpDjFouhaQB7dOi0h7":["2013","Hezekiah Walker","Every Praise","INT"],"53w0Wz2FxqVbVid8A2P8Jc":["2005","Carola","Jag har hört om en stad ovan molnen","SE"],"0KzY8h4ReWfvp6QruM4hof":["2019","Hillsong Worship","King of Kings","INT"],"2vXTCLeGWBOsyOEYHHEuPK":["1982","Aage Samuelsen & Arve Sigvaldsen","O Jesus, du som fyller alt i alle","NO"],"0o1oaR7KTMoh8yobEPDIkf":["2015","Hillsong UNITED","Touch the Sky","INT"],"30Z25bfnlo9OJQGGALEkNl":["1982","Petra","Judas' Kiss","INT"],"0grMSTiF4dfR3Tp16hHW5Y":["2012","Michael Card","In His Arms","INT"],"7hR6NSHVbRKhJkreUqXaeo":["1995","Delirious?","What a Friend I've Found","INT"],"01OfToz4cAjW12rpiYDbdf":["2002","Half-handed Cloud","Tuck Us In, Father","INT"],"0VYbrqJVJ4QmwPYYYjmAyE":["1993","Arnold B Family","Du løfter meg opp","NO"],"6p8MDy25dsEMbnDv1732U5":["1976","Phil Keaggy","Your Love Broke Through","INT"],"7uJpalQxUi3jrSE7hiCWw8":["1972","The Doobie Brothers","Jesus Is Just Alright","INT"],"12homE4JpBey5cckgoepR7":["2004","Sufjan Stevens","To Be Alone With You","INT"],"4pm8jaG1NR4KENqtGw1c3X":["2003","Petra","Jekyll and Hyde","INT"],"1VaItHOSgcBaMn4aXpJXSP":["2006","Reflex","En krybbe var vuggen","NO"],"4mBJcSkFLKn2u8gqWBoUUk":["1995","Abraham Laboriel","Wassup","INT"],"7LBzASRguxQ1NEUn1kaRjE":["1987","Petra","This Means War!","INT"],"4CbKVDZkYKdv69I4bCaKUq":["2009","Skillet","Hero","INT"],"2kQVggyUmmYkSOG2ZUoWFf":["1993","Reflex","Like a Mighty River","NO"],"5mElZ0hADvBdL8rdesCYpi":["1986","Børud-gjengen","Minstemann","NO"],"0YRK18K5oki4FYWRF9W24B":["1981","Petra","The Coloring Song","INT"],"2bAOXQyD64LzOK0jRv1jMi":["1996","Third Day","Consuming Fire","INT"],"2gb01f90SIpXb60CrtRISv":["1989","Koinonia","Talk About It","INT"],"62FT3bRytV5ai1IUFweyYQ":["1996","Flekkerøyguttene","Får jeg låne din båt","NO"],"33HNTqQxv5EbCLc7ffy0XJ":["1996","Flekkerøyguttene","Hvem har du som skipper","NO"],"4TwqMT4pYvzVJonCbyfCKs":["2003","Valderøykvartetten","Han grep meg","NO"],"454R7Q8lv8b5gyZ02r8bJ9":["2022","Valderøykvartetten","Min Jesus lever","NO"],"3RNtrJeZEqBubkl2BfeLzF":["1978","Jerusalem","Tänk om Jesus har rätt","SE"],"00atbP2SVqWkOFqs36Qnht":["1978","Jerusalem","Pappa vem har gjort","SE"],"7J9JPhWxxwlq0TtOqahZJa":["1980","Jerusalem","Bara Rock'n Roll","SE"],"1P2Z8pfpvXg1tbEA5msFSO":["1981","Jerusalem","Krigsman","SE"],"59TEPEoNGazZJkrCDeMgPH":["1927","Stamps Quartet","Give the World a Smile","INT"],"5Wol46HNo2TAzuaPc501iK":["1937","Golden Gate Quartet","Golden Gate Gospel Train","INT"],"4HmjUMrxFPkm8tzvyrCTIQ":["1937","Golden Gate Quartet","Jonah","INT"],"0xKNCeqfgqwGwFDqMlGMb8":["1955","George Beverly Shea","How Great Thou Art","INT"],"4wZUFOVjArcTxXG5EjfcJY":["1959","Kjell og Odd","Jeg trenger intet slott","NO"],"3K6C4CA0B55JZhLnJEgbVK":["1960","Kjell og Odd","Du kan ha en sang","NO"]};
+const REG = {NO:["NOREG","#B4232C"],SE:["SVERIGE","#1D5FA8"],INT:["INTERNASJONAL","#2E7D4F"]};
+const SCOPES = "user-modify-playback-state user-read-playback-state";
+const $ = id => document.getElementById(id);
+const REDIRECT = location.origin + location.pathname;
+const store = {
+  get(k){ try { return localStorage.getItem("hl_" + k); } catch { return null; } },
+  set(k, v){ try { v == null ? localStorage.removeItem("hl_" + k) : localStorage.setItem("hl_" + k, v); } catch {} }
+};
+let current = null, playing = false, stream = null, scanning = false;
+
+$("ruri").textContent = REDIRECT;
+const DEFAULT_CID = (window.SPOTIFY_CID || "");
+$("cid").value = store.get("cid") || DEFAULT_CID;
+$("mid").checked = store.get("mid") === "1";
+
+function msg(t, err){ $("msg").textContent = t || ""; $("msg").className = err ? "err" : ""; }
+
+// ---------- Spotify-innlogging (PKCE, ingen server) ----------
+const b64url = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+async function connect(){
+  const cid = $("cid").value.trim();
+  if (!cid) { $("cid").focus(); return; }
+  store.set("cid", cid);
+  const verifier = b64url(crypto.getRandomValues(new Uint8Array(48)));
+  store.set("verifier", verifier);
+  const challenge = b64url(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier)));
+  const p = new URLSearchParams({response_type:"code", client_id:cid, scope:SCOPES, redirect_uri:REDIRECT, code_challenge_method:"S256", code_challenge:challenge});
+  location.href = "https://accounts.spotify.com/authorize?" + p;
+}
+async function tokenRequest(body){
+  const r = await fetch("https://accounts.spotify.com/api/token", {method:"POST", headers:{"Content-Type":"application/x-www-form-urlencoded"}, body:new URLSearchParams(body)});
+  const j = await r.json();
+  if (!r.ok) throw new Error(j.error_description || j.error || "Innlogging feila");
+  store.set("at", j.access_token);
+  store.set("exp", String(Date.now() + (j.expires_in - 60) * 1000));
+  if (j.refresh_token) store.set("rt", j.refresh_token);
+}
+async function token(){
+  if (store.get("at") && Date.now() < +store.get("exp")) return store.get("at");
+  if (!store.get("rt")) throw new Error("Ikkje kopla til Spotify");
+  await tokenRequest({grant_type:"refresh_token", refresh_token:store.get("rt"), client_id:(store.get("cid") || DEFAULT_CID)});
+  return store.get("at");
+}
+async function api(path, opt = {}, retry = true){
+  const r = await fetch("https://api.spotify.com/v1" + path, {...opt, headers:{Authorization:"Bearer " + await token(), "Content-Type":"application/json"}});
+  if (r.status === 401 && retry) { store.set("exp", "0"); return api(path, opt, false); }
+  if (r.status === 204) return null;
+  const txt = await r.text();
+  const j = txt ? JSON.parse(txt) : null;
+  if (!r.ok) {
+    const reason = j?.error?.reason || "";
+    if (reason === "NO_ACTIVE_DEVICE" || r.status === 404) throw new Error("Fann inga aktiv eining. Opne Spotify, spel noko kort, og trykk «Oppdater einingar».");
+    if (reason === "PREMIUM_REQUIRED" || r.status === 403) throw new Error("Spotify svarte nei – avspeling herifrå krev Premium (eller at kontoen er lagd til under User Management).");
+    throw new Error(j?.error?.message || "Spotify-feil " + r.status);
+  }
+  return j;
+}
+
+// ---------- Einingar ----------
+async function loadDevices(){
+  try {
+    const j = await api("/me/player/devices");
+    const sel = $("dev"), saved = store.get("dev");
+    sel.innerHTML = "";
+    for (const d of j.devices) {
+      const o = document.createElement("option");
+      o.value = d.id; o.textContent = d.name + (d.is_active ? " (aktiv)" : "");
+      if (d.id === saved || (!saved && d.is_active)) o.selected = true;
+      sel.appendChild(o);
+    }
+    if (!j.devices.length) { const o = document.createElement("option"); o.textContent = "Ingen einingar funne"; o.value = ""; sel.appendChild(o); }
+  } catch (e) { msg(e.message, true); }
+}
+$("dev").onchange = () => store.set("dev", $("dev").value);
+$("refresh").onclick = loadDevices;
+$("mid").onchange = () => store.set("mid", $("mid").checked ? "1" : "0");
+
+// ---------- Avspeling ----------
+async function playTrack(id){
+  current = id;
+  $("ans").style.display = "none";
+  $("reveal").textContent = "Vis svar";
+  $("play").style.display = "block";
+  $("play").classList.remove("paused");
+  $("state").textContent = "Startar …";
+  msg("");
+  try {
+    const dev = $("dev").value;
+    const body = {uris:["spotify:track:" + id]};
+    if ($("mid").checked) body.position_ms = 45000;
+    await api("/me/player/play" + (dev ? "?device_id=" + encodeURIComponent(dev) : ""), {method:"PUT", body:JSON.stringify(body)});
+    playing = true; $("toggle").textContent = "Pause";
+    $("state").textContent = "Spelar … gjett året!";
+  } catch (e) {
+    playing = false; $("play").classList.add("paused");
+    $("state").textContent = "Fekk ikkje starta låten.";
+    msg(e.message, true);
+  }
+}
+$("toggle").onclick = async () => {
+  try {
+    const dev = $("dev").value, q = dev ? "?device_id=" + encodeURIComponent(dev) : "";
+    if (playing) { await api("/me/player/pause" + q, {method:"PUT"}); playing = false; $("toggle").textContent = "Spel"; $("play").classList.add("paused"); }
+    else { await api("/me/player/play" + q, {method:"PUT"}); playing = true; $("toggle").textContent = "Pause"; $("play").classList.remove("paused"); }
+  } catch (e) { msg(e.message, true); }
+};
+$("reveal").onclick = async () => {
+  const box = $("ans");
+  if (box.style.display === "block") { box.style.display = "none"; $("reveal").textContent = "Vis svar"; return; }
+  let f = FASIT[current];
+  if (!f) {
+    try { const t = await api("/tracks/" + current); f = [(t.album.release_date || "").slice(0,4), t.artists.map(a => a.name).join(", "), t.name, ""]; }
+    catch (e) { msg(e.message, true); return; }
+  }
+  const r = REG[f[3]];
+  $("aReg").textContent = r ? r[0] : "SPOTIFY (albumår)";
+  $("aReg").style.background = r ? r[1] : "#555";
+  $("aArt").textContent = f[1];
+  $("aYr").textContent = f[0];
+  $("aTit").textContent = f[2];
+  box.style.display = "block";
+  $("reveal").textContent = "Skjul svar";
+};
+
+// ---------- QR ----------
+function trackFrom(text){ const m = /track[\/:]([A-Za-z0-9]{22})/.exec(text || ""); return m && m[1]; }
+function decode(source, w, h){
+  const cv = $("cv"), s = Math.min(1, 900 / Math.max(w, h));
+  cv.width = Math.round(w * s); cv.height = Math.round(h * s);
+  const ctx = cv.getContext("2d", {willReadFrequently:true});
+  ctx.drawImage(source, 0, 0, cv.width, cv.height);
+  const d = ctx.getImageData(0, 0, cv.width, cv.height);
+  const r = jsQR(d.data, d.width, d.height, {inversionAttempts:"dontInvert"});
+  return r && r.data;
+}
+async function openCam(){
+  msg("");
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"}}, audio:false});
+  } catch (e) { msg("Fekk ikkje tilgang til kameraet. Bruk «Ta bilete» lenger ned.", true); return; }
+  const v = $("vid"); v.srcObject = stream; await v.play();
+  $("cam").classList.add("on"); scanning = true;
+  const tick = () => {
+    if (!scanning) return;
+    if (v.readyState >= 2) {
+      const id = trackFrom(decode(v, v.videoWidth, v.videoHeight));
+      if (id) { closeCam(); navigator.vibrate?.(80); playTrack(id); return; }
+    }
+    requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+}
+function closeCam(){
+  scanning = false; $("cam").classList.remove("on");
+  stream?.getTracks().forEach(t => t.stop()); stream = null;
+}
+$("scan").onclick = openCam;
+$("camClose").onclick = closeCam;
+$("photo").onchange = e => {
+  const file = e.target.files[0]; if (!file) return;
+  const img = new Image();
+  img.onload = () => {
+    const id = trackFrom(decode(img, img.naturalWidth, img.naturalHeight));
+    URL.revokeObjectURL(img.src); e.target.value = "";
+    id ? playTrack(id) : msg("Fann ingen QR-kode i biletet. Prøv nærare og skarpare.", true);
+  };
+  img.src = URL.createObjectURL(file);
+};
+
+$("connect").onclick = connect;
+$("logout").onclick = () => { ["at","rt","exp","verifier","dev"].forEach(k => store.set(k, null)); showSetup(); };
+
+function showGame(){ $("setup").style.display = "none"; $("game").style.display = "block"; loadDevices(); }
+function showSetup(){ $("setup").style.display = "block"; $("game").style.display = "none"; }
+
+// ---------- Oppstart ----------
+(async () => {
+  const q = new URLSearchParams(location.search);
+  if (q.get("code")) {
+    history.replaceState(null, "", REDIRECT);
+    try {
+      await tokenRequest({grant_type:"authorization_code", code:q.get("code"), redirect_uri:REDIRECT, client_id:(store.get("cid") || DEFAULT_CID), code_verifier:store.get("verifier")});
+    } catch (e) { showSetup(); msg(e.message, true); return; }
+  } else if (q.get("error")) { history.replaceState(null, "", REDIRECT); }
+  store.get("rt") ? showGame() : showSetup();
+})();
+}
+</script>
+</body>
+</html>
