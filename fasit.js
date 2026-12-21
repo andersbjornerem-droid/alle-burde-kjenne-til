@@ -215,3 +215,5 @@ F["0jOSpB2zK2O0SNxj8ZT5lp"]=["2004", "Chris Tomlin", "How Great Is Our God", "IN
 F["0RfCXsFRF0Pov583WkymJH"]=["1993", "Audio Adrenaline", "Big House", "INT"];
 F["7DxZau0b66RBmWmpFZeliK"]=["1994", "Newsboys", "Shine", "INT"];
 F["7lJcPqSxbSyDE4bLnXeoqr"]=["1971", "Cat Stevens", "Morning Has Broken", "INT"];
+F["6ye2zG3DhdwDf6VRVyj4jx"]=["2024", "Brandon Lake", "Hard Fought Hallelujah", "INT"];
+F["6IyvP2hfVsfCsSZc6lWW29"]=["1958", "Louis Armstrong", "Go Down Moses", "INT"];
