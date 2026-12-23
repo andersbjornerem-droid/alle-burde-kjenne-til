@@ -48,6 +48,7 @@ ol{padding-left:20px}li{margin:6px 0}
 <body>
 <main>
 <h1>Alle burde kjenne til</h1>
+<p class="mute" style="text-align:center;margin:-10px 0 14px">Les òg vanlege Hitster-kort</p>
 
 <section id="setup" class="panel">
   <h2>Kople til Spotify</h2>
@@ -85,6 +86,13 @@ ol{padding-left:20px}li{margin:6px 0}
       <label class="mute" style="display:flex;align-items:center;gap:8px;flex:1 1 140px"><input type="checkbox" id="mid" style="width:22px;min-height:22px"> Start midt i låten</label>
     </div>
     <p class="mute" style="margin-bottom:0">Ser du ingen eining? Opne Spotify-appen (eller høgtalaren), spel noko i to sekund, og trykk «Oppdater».</p>
+    <div class="row"><a href="spotify:" style="color:var(--gold);min-height:44px;display:flex;align-items:center">Opne Spotify</a></div>
+  </div>
+
+  <div class="panel">
+    <h2>Hitster-utgåve</h2>
+    <select id="utg" aria-label="Hitster-utgåve"><option value="">Automatisk</option></select>
+    <p class="mute" style="margin-bottom:0">Lat stå på «Automatisk». Vel utgåva sjølv berre om feil låt spelar på eldre kort.</p>
   </div>
 
   <div class="panel">
@@ -131,6 +139,7 @@ const store = {
   get(k){ try { return localStorage.getItem("hl_" + k); } catch { return null; } },
   set(k, v){ try { v == null ? localStorage.removeItem("hl_" + k) : localStorage.setItem("hl_" + k, v); } catch {} }
 };
+let fromHitster = false, frameNo = 0;
 let current = null, playing = false, stream = null, scanning = false;
 
 $("ruri").textContent = REDIRECT;
@@ -238,10 +247,10 @@ $("reveal").onclick = async () => {
     catch (e) { msg(e.message, true); return; }
   }
   const r = REG[f[3]];
-  $("aReg").textContent = r ? r[0] : "SPOTIFY (albumår)";
+  $("aReg").textContent = r ? r[0] : fromHitster ? "HITSTER – SJÅ ÅRET PÅ KORTET" : "SPOTIFY (albumår)";
   $("aReg").style.background = r ? r[1] : "#555";
   $("aArt").textContent = f[1];
-  $("aYr").textContent = f[0];
+  $("aYr").textContent = fromHitster && !r ? "" : f[0];
   $("aTit").textContent = f[2];
   box.style.display = "block";
   $("reveal").textContent = "Skjul svar";
@@ -249,13 +258,53 @@ $("reveal").onclick = async () => {
 
 // ---------- QR ----------
 function trackFrom(text){ const m = /track[\/:]([A-Za-z0-9]{22})/.exec(text || ""); return m && m[1]; }
-function decode(source, w, h){
+// Hitster-kort: hitstergame.com/<språk>/<utgåve>/<nr>, eldre: hitstergame.com/<språk>/<nr> eller app.hitsternordics.com/resources/songs/<nr>
+let kort = null;
+const LISTE = "gh/Bramvdw94/hitster-web-app@2267f9faba3be8bc7562fee8cd5a9005dc2a8295/data/sources/jumbo/gameset_database.json";
+const hent = u => fetch(u).then(r => { if (!r.ok) throw 0; return r.json(); });
+const kortLoad = () => kort ||= hent("https://cdn.jsdelivr.net/" + LISTE)
+  .catch(() => hent("https://raw.githubusercontent.com/" + LISTE.slice(3).replace("@", "/")))
+  .then(j => { const db = {}; for (const s of j.gamesets) { const g = s.gameset_data, k = {}; for (const c of g.cards) k[+c.CardNumber] = c.Spotify; db[s.sku] = [g.gameset_language.trim() + " – " + g.gameset_name.trim(), k]; } return db; })
+  .catch(() => { kort = null; throw new Error("Fekk ikkje lasta Hitster-lista. Sjekk nettet og prøv att."); });
+const ELDRE = {nordics:"aaaa0034", no:"aaaa0034", nb:"aaaa0034", se:"aaaa0034", sv:"aaaa0034", dk:"aaaa0034", da:"aaaa0034", fi:"aaaa0034", nl:"aaaa0001", de:"aaaa0002", es:"aaaa0003", fr:"aaaa0004", en:"aaaa0005", uk:"aaaa0005", gb:"aaaa0005", pt:"aaaa0009", it:"aaac0001", ca:"aaad0001", pl:"aaae0001", hu:"aaae0003", us:"aaaa0023", au:"aaah0001"};
+function hitsterFrom(text){
+  const t = (text || "").trim();
+  if (!/hitster(game|nordics)\.com\//i.test(t)) return null;
+  const nr = /\/(\d{1,5})\/?(?:[?#].*)?$/.exec(t), sku = /[\/-](aaa[a-z]\d{4})(?=\/)/i.exec(t);
+  if (!nr) return null;
+  const lang = /hitsternordics/i.test(t) ? "nordics" : (/\.com\/([a-z]{2,7})/i.exec(t) || [])[1];
+  return {nr:+nr[1], sku:sku && sku[1].toLowerCase(), lang:(lang || "").toLowerCase()};
+}
+async function useCode(text){
+  const id = trackFrom(text);
+  if (id) { fromHitster = false; return playTrack(id); }
+  const h = hitsterFrom(text);
+  try {
+    const db = await kortLoad(), sku = h.sku || $("utg").value || ELDRE[h.lang];
+    if (!sku) throw new Error("Kortet seier ikkje kva utgåve det er. Vel «Hitster-utgåve» lenger ned og skann på nytt.");
+    const t = db[sku] && db[sku][1][h.nr];
+    if (!t) throw new Error("Fann ikkje kort " + h.nr + " i utgåva «" + (db[sku] ? db[sku][0] : sku) + "».");
+    fromHitster = true; return playTrack(t);
+  } catch (e) { msg(e.message, true); }
+}
+const known = text => !!(trackFrom(text) || hitsterFrom(text));
+async function fillEditions(){
+  try {
+    const db = await kortLoad(), sel = $("utg");
+    if (sel.options.length > 1) return;
+    const nord = n => /^(Nordics|Sweden)/.test(n) ? 0 : 1;
+    Object.entries(db).sort((a, b) => nord(a[1][0]) - nord(b[1][0]) || a[1][0].localeCompare(b[1][0])).forEach(([k, v]) => sel.add(new Option(v[0], k)));
+    sel.value = store.get("utg") || "";
+  } catch {}
+}
+$("utg").onchange = () => store.set("utg", $("utg").value);
+function decode(source, w, h, still){
   const cv = $("cv"), s = Math.min(1, 900 / Math.max(w, h));
   cv.width = Math.round(w * s); cv.height = Math.round(h * s);
   const ctx = cv.getContext("2d", {willReadFrequently:true});
   ctx.drawImage(source, 0, 0, cv.width, cv.height);
   const d = ctx.getImageData(0, 0, cv.width, cv.height);
-  const r = jsQR(d.data, d.width, d.height, {inversionAttempts:"dontInvert"});
+  const r = jsQR(d.data, d.width, d.height, {inversionAttempts: still || frameNo++ % 3 === 2 ? "attemptBoth" : "dontInvert"});
   return r && r.data;
 }
 async function openCam(){
@@ -268,8 +317,8 @@ async function openCam(){
   const tick = () => {
     if (!scanning) return;
     if (v.readyState >= 2) {
-      const id = trackFrom(decode(v, v.videoWidth, v.videoHeight));
-      if (id) { closeCam(); navigator.vibrate?.(80); playTrack(id); return; }
+      const code = decode(v, v.videoWidth, v.videoHeight);
+      if (known(code)) { closeCam(); navigator.vibrate?.(80); useCode(code); return; }
     }
     requestAnimationFrame(tick);
   };
@@ -285,9 +334,9 @@ $("photo").onchange = e => {
   const file = e.target.files[0]; if (!file) return;
   const img = new Image();
   img.onload = () => {
-    const id = trackFrom(decode(img, img.naturalWidth, img.naturalHeight));
+    const code = decode(img, img.naturalWidth, img.naturalHeight, true);
     URL.revokeObjectURL(img.src); e.target.value = "";
-    id ? playTrack(id) : msg("Fann ingen QR-kode i biletet. Prøv nærare og skarpare.", true);
+    known(code) ? useCode(code) : msg("Fann ingen QR-kode i biletet. Prøv nærare og skarpare.", true);
   };
   img.src = URL.createObjectURL(file);
 };
@@ -295,7 +344,7 @@ $("photo").onchange = e => {
 $("connect").onclick = connect;
 $("logout").onclick = () => { ["at","rt","exp","verifier","dev"].forEach(k => store.set(k, null)); showSetup(); };
 
-function showGame(){ $("setup").style.display = "none"; $("game").style.display = "block"; loadDevices(); }
+function showGame(){ $("setup").style.display = "none"; $("game").style.display = "block"; loadDevices(); fillEditions(); }
 function showSetup(){ $("setup").style.display = "block"; $("game").style.display = "none"; }
 
 // ---------- Oppstart ----------
